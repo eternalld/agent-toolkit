@@ -1,0 +1,12 @@
+{
+  "name": "doc-writing-suite",
+  "displayName": "高质量文档写作套件",
+  "version": "1.1.0",
+  "description": "面向高质量中英文技术文档、方案、PRD 与汇报材料的四阶段文档写作流水线：目的对齐与大纲共创（doc-coauthoring）、组合路由高密度图表（Mermaid / Excalidraw / Visual Explainer）、按语言路由去废话润色（中文 humanizer-zh / 英文 humanizer）与域外小白盲测。",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "用 doc-pipeline 帮我写一份技术方案文档（交互式模式）",
+    "用 doc-pipeline 快速模式直接出终稿，并配高密度架构图",
+    "帮我按高质量文档范式重构并润色当前文档"
+  ]
+}
