@@ -107,6 +107,8 @@ copy_dir_clean() {
   rm -rf "$dst"
   mkdir -p "$dst"
   cp -RL "$src/." "$dst/"
+  find "$dst" -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
+  find "$dst" -name "*.py[co]" -type f -delete 2>/dev/null || true
 }
 
 sync_repo_plugins() {

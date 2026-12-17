@@ -7,7 +7,7 @@
       "claim": "TODO: 填写论文/报告中的核心论点及关键数值",
       "run_id": "TODO_RUN_MAIN",
       "evidence_files": [
-        "TODO: logs/main_run.log"
+        "TODO: results/logs/RUN_MAIN_01/stdout.log"
       ],
       "expected_patterns": [
         "TODO: 原始日志中必须出现的精确字符串或指标片段"

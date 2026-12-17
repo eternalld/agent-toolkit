@@ -1,6 +1,6 @@
 # Paper / Technical Report Status (Stage 5)
 
-- **Deliverable Path**: TODO: 论文或技术报告文件路径（如 `paper/main.tex`、`paper/main.pdf` 或 `docs/report.md`）
+- **Deliverable Path**: TODO: 论文或技术报告文件路径（如 `results/paper/main.tex`、`results/paper/main.pdf` 或 `results/paper/report.md`）
 - **Figures / Scripts Path**: TODO: 确定性出图脚本或图表路径
 - **Review Rounds Completed**: 0
 - **Rebuttal Status**: N/A

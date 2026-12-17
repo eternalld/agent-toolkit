@@ -98,7 +98,7 @@ agent-toolkit/
         ├── README.md
         ├── assets/logo.svg
         └── skills/
-            ├── research-loop/               # 总调度器 + scripts/ (init/gate/audit) + templates/ (含 mopd & harness-rsi 预设)
+            ├── research-loop/               # 总调度器 + scripts/ (init/sync_evidence/gate/audit) + templates/ (含 BENCHMARK/ENV 契约与 mopd/harness-rsi 预设)
             ├── research-topic-framing/      # Stage 0
             ├── research-pilot-experiment/   # Stage 1 & 2
             ├── research-adversarial-audit/  # Stage 3 & 4

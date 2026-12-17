@@ -4,7 +4,7 @@
   *(完成冒烟验证后改为 `GO` 或 `NO-GO`；若为 `NO-GO`，须在 `FAILED_EXPERIMENTS.md` 记录原因并回退 Stage 0)*
 - **Pilot Date**: TODO: YYYY-MM-DD
 - **Evidence Log Paths**:
-  - TODO: 填入至少 1 个真实存在的冒烟日志/产物路径（如 `logs/pilot_smoke.log`）
+  - TODO: 填入至少 1 个真实存在的冒烟日志/产物路径（如 `results/logs/PILOT_01/stdout.log` 或 `runs/20261217_s1_pilot/stdout.log`）
 
 ## Deterministic Sanity Checks
 - [ ] 数据与接口对齐检查通过（无静默 NaN / 形状错位 / 评测泄漏）

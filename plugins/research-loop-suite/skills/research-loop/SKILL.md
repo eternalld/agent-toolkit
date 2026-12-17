@@ -42,22 +42,23 @@ description: 科研全生命周期 7 阶段闭环总调度器（选题立项 →
 ## 三、强制启动与状态机操作协议（AGY & Codex 通用）
 
 本技能目录自带纯标准库 Python 3 脚本（位于本 `SKILL.md` 同级的 `scripts/` 目录）：
-- `scripts/init_research.py`
-- `scripts/gate_check.py`
-- `scripts/audit_claims.py`
+- `scripts/init_research.py`（支持 `--scaffold-repo` 一键生成多机轻量同步实验目录与 `.gitignore`）
+- `scripts/gate_check.py`（Stage 0–6 确定性门禁与状态流转）
+- `scripts/sync_evidence.py`（将 GPU 服务器 `runs/<dir>` 中的轻量日志/配置/指标和 SHA-256 清单归档到 Git 跟踪的 `results/logs/<RunID>/`）
+- `scripts/audit_claims.py`（Stage 4 论点与原始日志 100% 核验）
 
 **每次被唤醒时，严格按以下 4 步执行：**
 
 1. **检查或初始化 `.research/` 状态机**：
-   - 若当前课题目录不存在 `.research/STATE.json`：先确认课题名称和领域预设（`general` / `mopd` / `harness-rsi`），运行：
+   - 若当前课题目录不存在 `.research/STATE.json`：先确认课题名称、领域预设（`general` / `mopd` / `harness-rsi`）以及是否需要生成完整多机轻量同步目录骨架，运行：
      ```bash
-     python3 "<skill_dir>/scripts/init_research.py" --root . --title "<课题名>" --preset "<general|mopd|harness-rsi>"
+     python3 "<skill_dir>/scripts/init_research.py" --root . --title "<课题名>" --preset "<general|mopd|harness-rsi>" --scaffold-repo
      ```
    - 若已存在 `.research/STATE.json`：先运行状态看板并通读核心防踩坑文件：
      ```bash
      python3 "<skill_dir>/scripts/gate_check.py" --root . --status
      ```
-     同时必须读取 `.research/FAILED_EXPERIMENTS.md` 和 `.research/PRESET_RULES.md`，严禁重复踩已证伪的死胡同或违背领域红线。
+     同时必须读取 `.research/FAILED_EXPERIMENTS.md`、`.research/PRESET_RULES.md`（及 Stage 1+ 的 `BENCHMARK_SPEC.md`、`ENV_SPEC.md`），严禁重复踩已证伪的死胡同或违背领域红线。
 
 2. **按当前 `stage` 加载对应子技能**：
    - `stage == 0` → 读取并遵循 `../research-topic-framing/SKILL.md`
@@ -87,8 +88,10 @@ description: 科研全生命周期 7 阶段闭环总调度器（选题立项 →
 | **Stage 0 深度立项访谈** | 可建议用户先用 `/grill-me` + `/plan` 拷问假设边界 | 直接由 `research-topic-framing` 进行 1 轮高密度反问收敛 |
 | **Stage 1–2 单点硬骨头**（如 MOPD `logprob` 偏差 / KL 爆炸） | 建议抽离最小复现现场用 `/boost` 打穿 | 在独立排查子步骤中聚焦最小复现脚本定位根因 |
 | **Stage 2–3 多路并行实验/消融** | 适合用 `/swarm`（独立 worktree 分支）或后台子智能体并发 | 使用独立分支/目录分批执行并统一回写 `EXPERIMENT_LEDGER.md` |
+| **框架/系统最终双轨验收** | 推荐 **`/swarm`（广度并发查全链路/多基准/跨平台）+ `/boost`（深度单点压测边界与逻辑漏洞）** 双轨并行验收 | 用独立验证子任务分别跑广度集成测试与深度对抗边界核查 |
+| **多机轻量同步（Mac ↔ GPU 机）** | GPU 机跑完实验后运行 `sync_evidence.py` 把轻量证据归档到 `results/logs/<RunID>/` 走 Git 同步，大权重留在 `runs/`（`.gitignore`） | 同上，Mac 端 `git pull` 后即可直接运行 `audit_claims.py` 与跨模型盲审 |
 | **Stage 3 盲审对抗证伪** | 派生**干净上下文的只读子智能体**（不看主线推理草稿）执行 `research-adversarial-audit` | 强烈推荐**跨模型对抗**：用 AGY 跑 Stage 1–2，直接换 **Codex**（不同模型家族）读 `.research/` 跑 Stage 3–4 盲审与审计，反之亦然 |
-| **Stage 5 论文/报告/图表** | 联动已安装的 `../doc-pipeline/SKILL.md`、`excalidraw-diagram`、`visual-explainer`、`humanizer-zh`/`humanizer` | 同上（`install.sh` 已将上述技能同步至 `~/.codex/skills/`） |
+| **Stage 5 论文/报告/图表** | 联动 `../../../doc-writing-suite/skills/doc-pipeline/SKILL.md`（及 `excalidraw-diagram`、`visual-explainer`、`humanizer-zh`/`humanizer`） | 联动同级 `../doc-pipeline/SKILL.md`（`install.sh` 已同步至 `~/.codex/skills/`） |
 
 ---
 

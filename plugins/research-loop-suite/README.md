@@ -16,8 +16,9 @@
 
 位于 `skills/research-loop/scripts/`（仅依赖 Python 3.9+ 标准库）：
 
-* `init_research.py`：在课题目录初始化 `.research/` 状态机与工件模板，支持 `--preset general|mopd|harness-rsi`。
-* `gate_check.py`：按 Stage 0–6 校验准出门禁，支持 `--status`、`--stage N`、`--advance`、`--backtrack <target> --reason "..."`。
+* `init_research.py`：在课题目录初始化 `.research/` 状态机与工件模板，支持 `--preset general|mopd|harness-rsi` 和 `--scaffold-repo`（一键生成多机轻量同步目录 `notes/`、`eval/`、`runs/`、`results/`、`AGENTS.md`、`.gitignore`）。
+* `sync_evidence.py`：将 GPU 服务器 `runs/<dir>` 中轻量日志/指标/配置和 SHA-256 清单归档到 Git 跟踪的 `results/logs/<RunID>/`，自动跳过大权重与超大文件，实现 Mac ↔ Linux 轻量同步与本地审计。
+* `gate_check.py`：按 Stage 0–6 校验准出门禁（含 Stage 1 锁死 `BENCHMARK_SPEC.md`/`ENV_SPEC.md`、Stage 2 只读 `eval/` 防篡改），支持 `--status`、`--stage N`、`--advance`、`--backtrack <target> --reason "..."`。
 * `audit_claims.py`：逐条核对 `.research/CLAIM_LEDGER.json` 中的论点与数值是否真实出现在原始运行日志中。
 
 ## 触发方式（AGY & Codex 通用）

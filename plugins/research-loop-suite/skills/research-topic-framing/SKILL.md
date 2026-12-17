@@ -26,23 +26,24 @@ description: 科研闭环 Stage 0 子技能：选题与问题定义。用于将�
      - 假设是否**可证伪**（如果无论实验结果好坏都能自圆其说，说明假设不合格）？
      - 评测指标是否有漏洞（例如只看训练集不看 OOD，或只看单域不看多域帕累托）？
    - 若上述任一项不达标，继续收窄或重塑 RQ，直至无明显逻辑漏洞。
-4. **落盘 `.research/PROBLEM_SPEC.md`**：
-   - 填满全部必填章节，清理所有 `TODO:` 占位符：
+4. **落盘 `.research/PROBLEM_SPEC.md` 与 `BENCHMARK_SPEC.md` 草案**：
+   - 填满 `PROBLEM_SPEC.md` 全部必填章节，清理所有 `TODO:` 占位符：
      - `Research Question`
      - `Falsifiable Hypotheses`（2~3 条可证伪假设）
      - `Novelty & Literature Gap`
      - `Primary Metrics`（主指标 + 护栏指标 + 固定评测口径）
      - `No-Go / Failure Criteria`（硬退出标准）
      - `Compute & Data Budget`
+   - 同步在 `notes/literature/survey_summary.md` 与 `notes/ideas/` 沉淀调研卡片和灵感草案，并起草 `.research/BENCHMARK_SPEC.md`（三层基准矩阵与评判标准，须在 Stage 1 结束前锁死）。
 
 ---
 
 ## 准出门禁（要达到的效果）
 
-完成 `.research/PROBLEM_SPEC.md` 后，在 PI 共创模式下先向用户展示核心 RQ、假设与 No-Go 条件等待确认；确认后运行：
+完成 `.research/PROBLEM_SPEC.md` 后，在 PI 共创模式下先向用户展示核心 RQ、假设与 No-Go 条件等待确认；确认后运行（`<research_loop_dir>` 为本 `SKILL.md` 同级的 `../research-loop` 绝对路径）：
 
 ```bash
-python3 "../research-loop/scripts/gate_check.py" --root . --stage 0 --advance
+python3 "<research_loop_dir>/scripts/gate_check.py" --root . --stage 0 --advance
 ```
 
 仅当脚本返回 `PASS`（退出码 `0`）时，才允许进入 **Stage 1（方法设计与 Pilot 冒烟）**。

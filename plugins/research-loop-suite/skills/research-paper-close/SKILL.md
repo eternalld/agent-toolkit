@@ -27,9 +27,9 @@ description: 科研闭环 Stage 5 与 Stage 6 子技能：论文/技术报告写
 3. **多轮模拟顶会审稿 & Rebuttal**：
    - 至少执行 1 轮严格模拟审稿（检查叙事逻辑、公式一致性、Limitations 诚实度、图表可读性），修改后将轮次更新到 `.research/PAPER_STATUS.md` 的 `Review Rounds Completed`。
    - 若收到真实审稿意见（Rebuttal 阶段）：逐条拆解问题 → 定向补实验并登记 `EXPERIMENT_LEDGER.md` & `CLAIM_LEDGER.json` → 重跑 `audit_claims.py` → 输出逐条带证据的 Rebuttal。
-4. **更新 `.research/PAPER_STATUS.md` 并过 Stage 5 门禁**：
+4. **更新 `.research/PAPER_STATUS.md` 并过 Stage 5 门禁**（`<research_loop_dir>` 为本 `SKILL.md` 同级的 `../research-loop` 绝对路径）：
    ```bash
-   python3 "../research-loop/scripts/gate_check.py" --root . --stage 5 --advance
+   python3 "<research_loop_dir>/scripts/gate_check.py" --root . --stage 5 --advance
    ```
 
 ---
@@ -49,6 +49,6 @@ description: 科研闭环 Stage 5 与 Stage 6 子技能：论文/技术报告写
    - 基于上述 Limitations，孵化 1~3 个高价值的 `Next-Cycle Candidate Topics`。
 3. **过 Stage 6 门禁并完成大闭环**：
    ```bash
-   python3 "../research-loop/scripts/gate_check.py" --root . --stage 6 --advance
+   python3 "<research_loop_dir>/scripts/gate_check.py" --root . --stage 6 --advance
    ```
-   *(门禁通过后，`STATE.json` 会自动将 `cycle` 加 1 并流转回 `Stage 0`，开启下一轮科研飞轮！)*
+   *(门禁通过后，`STATE.json` 会自动将本轮工件归档至 `.research/archive/cycle_<N>/`，重置新模板并将 `cycle` 加 1 流转回 `Stage 0`，开启下一轮科研飞轮！)*

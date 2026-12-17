@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Initialize a .research/ closed-loop state directory in a target project."""
+"""Initialize a .research/ closed-loop state directory and optional multi-machine repo scaffold."""
 
 from __future__ import annotations
 
@@ -27,6 +27,8 @@ PRESET_READONLY_DEFAULTS = {
 
 TEMPLATE_FILES = [
     "PROBLEM_SPEC.md",
+    "BENCHMARK_SPEC.md",
+    "ENV_SPEC.md",
     "PILOT_REPORT.md",
     "EXPERIMENT_LEDGER.md",
     "CRITIQUE_LOG.md",
@@ -36,9 +38,117 @@ TEMPLATE_FILES = [
     "RESEARCH_WIKI.md",
 ]
 
+SCAFFOLD_DIRS = [
+    "notes/literature/papers",
+    "notes/ideas",
+    "notes/decisions",
+    "data/raw",
+    "data/processed",
+    "eval/benchmarks",
+    "eval/ood_heldout",
+    "src",
+    "configs",
+    "scripts",
+    "scratch",
+    "runs",
+    "results/tables",
+    "results/figures",
+    "results/logs",
+    "results/case_studies",
+    "results/paper",
+]
+
+GITIGNORE_CONTENT = """# === Heavy artifacts (stay on GPU server / local disk; never commit to Git) ===
+runs/
+data/
+scratch/
+*.ckpt
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.onnx
+*.parquet
+*.arrow
+*.tar
+*.tar.gz
+*.zip
+wandb/
+mlruns/
+tensorboard/
+
+# === Python / OS / LaTeX build noise ===
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.DS_Store
+results/paper/*.aux
+results/paper/*.fdb_latexmk
+results/paper/*.fls
+results/paper/*.out
+results/paper/*.synctex.gz
+"""
+
+PROJECT_AGENTS_MD = """# Research Project Rules (AGENTS.md)
+
+1. **State-First**: Before editing code or running experiments, read `.research/STATE.json`, `.research/PRESET_RULES.md`, and `.research/FAILED_EXPERIMENTS.md`.
+2. **Read-Only Guardrails**: NEVER modify `eval/`, `eval/ood_heldout/`, or `data/raw/` to make metrics look better.
+3. **Immutable Runs**: Write every experiment run to an isolated directory `runs/<YYYYMMDD>_s<stage>_<RunID>/` containing `config.yaml`, `git_commit.txt`, `stdout.log`, and `metrics.jsonl`. Never overwrite previous run logs.
+4. **Multi-Machine Lightweight Sync**: Keep heavy artifacts inside `runs/` and `data/` (git-ignored). After key runs on GPU servers, promote lightweight evidence via `sync_evidence.py` into Git-tracked `results/logs/<RunID>/` and register that path in `.research/EXPERIMENT_LEDGER.md`.
+5. **Hard Gate Discipline**: Advance or backtrack stages only via `gate_check.py`, and verify all quantitative claims via `audit_claims.py`.
+"""
+
+SURVEY_SUMMARY_MD = """# Literature & Baseline Survey Summary
+
+| Paper / System | Core Idea | Benchmarks Used | Key Limitation | Relevance to Our RQ |
+| :--- | :--- | :--- | :--- | :--- |
+| Example-2026 | ... | ... | ... | ... |
+"""
+
+IDEA_TEMPLATE_MD = """# Idea 001: Initial Hypothesis Draft
+
+- **Status**: DRAFT *(DRAFT | TESTING | VALIDATED | FALSIFIED)*
+- **Stage**: Stage 0
+- **Core Intuition**: Record the key idea, math intuition, or mechanism sketch here.
+- **Expected Signal**: What concrete pilot signal would validate or falsify this idea?
+"""
+
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def scaffold_repository(root: Path, force: bool = False) -> tuple[list[str], list[str]]:
+    created: list[str] = []
+    skipped: list[str] = []
+
+    for rel in SCAFFOLD_DIRS:
+        d = root / rel
+        d.mkdir(parents=True, exist_ok=True)
+        # Keep tracked empty directories visible in git (skip git-ignored heavy dirs)
+        if not rel.startswith(("runs", "data", "scratch")):
+            keep = d / ".gitkeep"
+            if not any(d.iterdir()):
+                keep.write_text("", encoding="utf-8")
+                created.append(f"{rel}/.gitkeep")
+
+    scaffold_files = [
+        (".gitignore", GITIGNORE_CONTENT),
+        ("AGENTS.md", PROJECT_AGENTS_MD),
+        ("notes/literature/survey_summary.md", SURVEY_SUMMARY_MD),
+        ("notes/ideas/001_initial_idea.md", IDEA_TEMPLATE_MD),
+    ]
+    for rel_path, content in scaffold_files:
+        dst = root / rel_path
+        if not force and dst.exists():
+            skipped.append(rel_path)
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_text(content, encoding="utf-8")
+        created.append(rel_path)
+
+    return created, skipped
 
 
 def init_research(
@@ -46,6 +156,7 @@ def init_research(
     title: str | None = None,
     preset: str = "general",
     readonly_paths: list[str] | None = None,
+    scaffold_repo: bool = False,
     force: bool = False,
 ) -> dict:
     root = root.resolve()
@@ -85,7 +196,7 @@ def init_research(
                     "action": "init",
                     "cycle": 1,
                     "stage": 0,
-                    "note": f"Initialized research loop (preset={preset})",
+                    "note": f"Initialized research loop (preset={preset}, scaffold_repo={scaffold_repo})",
                 }
             ],
         }
@@ -114,11 +225,17 @@ def init_research(
     else:
         skipped.append(".research/PRESET_RULES.md")
 
+    if scaffold_repo:
+        sc_created, sc_skipped = scaffold_repository(root, force=force)
+        created.extend(sc_created)
+        skipped.extend(sc_skipped)
+
     return {
         "root": str(root),
         "research_dir": str(research_dir),
         "preset": preset,
         "topic_title": topic_title,
+        "scaffold_repo": scaffold_repo,
         "created": created,
         "skipped": skipped,
     }
@@ -139,7 +256,12 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Comma-separated read-only paths guarded in Stage 2 (e.g. eval,data/raw)",
     )
-    parser.add_argument("--force", action="store_true", help="Overwrite existing .research/ files")
+    parser.add_argument(
+        "--scaffold-repo",
+        action="store_true",
+        help="Also scaffold multi-machine lightweight-sync repo dirs (notes/, eval/, runs/, results/, AGENTS.md, .gitignore)",
+    )
+    parser.add_argument("--force", action="store_true", help="Overwrite existing template files")
     parser.add_argument("--json", action="store_true", help="Output result as JSON")
     args = parser.parse_args(argv)
 
@@ -152,13 +274,17 @@ def main(argv: list[str] | None = None) -> int:
         title=args.title,
         preset=args.preset,
         readonly_paths=ro,
+        scaffold_repo=args.scaffold_repo,
         force=args.force,
     )
 
     if args.json:
         print(json.dumps(result, indent=2, ensure_ascii=False))
     else:
-        print(f"[research-loop] Initialized at {result['research_dir']} (preset={result['preset']})")
+        print(
+            f"[research-loop] Initialized at {result['research_dir']} "
+            f"(preset={result['preset']}, scaffold_repo={result['scaffold_repo']})"
+        )
         if result["created"]:
             print(f"  Created ({len(result['created'])}): {', '.join(result['created'])}")
         if result["skipped"]:

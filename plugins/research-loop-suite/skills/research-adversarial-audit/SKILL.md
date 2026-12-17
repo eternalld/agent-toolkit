@@ -28,13 +28,13 @@ description: 科研闭环 Stage 3 与 Stage 4 子技能：对抗式盲审挑刺�
 2. **分级处置与补实验闭环**：
    - 为每条质疑标注 `Severity: CRITICAL | MAJOR | MINOR` 与 `Status: OPEN`。
    - 针对所有 `CRITICAL` 和 `MAJOR` 条目补充对照/消融实验，将新运行登记回 `.research/EXPERIMENT_LEDGER.md`，再把对应 `RunID` 或日志路径填入 `Evidence`，把状态更新为 `RESOLVED`。
-   - **核心假设被击穿时必须回退**：若消融证明核心机制无贡献、或 OOD 严重退化，严禁强行解释，立刻回退 Stage 1 重构方法：
+   - **核心假设被击穿时必须回退**：若消融证明核心机制无贡献、或 OOD 严重退化，严禁强行解释，立刻回退 Stage 1 重构方法（`<research_loop_dir>` 为本 `SKILL.md` 同级的 `../research-loop` 绝对路径）：
      ```bash
-     python3 "../research-loop/scripts/gate_check.py" --root . --backtrack 1 --reason "Stage 3 falsified: <具体反例与 RunID>" --append-failure
+     python3 "<research_loop_dir>/scripts/gate_check.py" --root . --backtrack 1 --reason "Stage 3 falsified: <具体反例与 RunID>" --append-failure
      ```
 3. **过 Stage 3 门禁**：
    ```bash
-   python3 "../research-loop/scripts/gate_check.py" --root . --stage 3 --advance
+   python3 "<research_loop_dir>/scripts/gate_check.py" --root . --stage 3 --advance
    ```
 
 ---
@@ -50,11 +50,11 @@ description: 科研闭环 Stage 3 与 Stage 4 子技能：对抗式盲审挑刺�
    - 每条论点必须绑定真实的 `evidence_files`（原始日志文件相对路径）与 `expected_patterns`（日志中真实出现的指标数值或精确片段）。
 2. **运行确定性自动审计脚本**：
    ```bash
-   python3 "../research-loop/scripts/audit_claims.py" --root .
+   python3 "<research_loop_dir>/scripts/audit_claims.py" --root .
    ```
    - 任何一条匹配失败或文件缺失，立即核查是笔误还是未重跑——若日志与宣称不符，立刻回退 Stage 2/3 补测，**绝不修改日志凑通过**。
 3. **冻结复现脚本并过 Stage 4 门禁**：
    - 确认出图脚本、随机种子与评测命令可一键复现，运行：
      ```bash
-     python3 "../research-loop/scripts/gate_check.py" --root . --stage 4 --advance
+     python3 "<research_loop_dir>/scripts/gate_check.py" --root . --stage 4 --advance
      ```
