@@ -1,0 +1,12 @@
+{
+  "name": "research-loop-suite",
+  "displayName": "科研全生命周期闭环套件",
+  "version": "1.0.0",
+  "description": "面向 AI/ML 与通用科研的 7 阶段闭环工作流套件（选题立项 → Pilot 冒烟 → 主实验 → 对抗证伪与消融 → Claim-to-Log 证据链审计 → 写作与审稿 → 知识沉淀反哺下一轮选题），内置 .research/ 落盘状态机、确定性门禁脚本以及 MOPD / Harness RSI 领域预设，同时支持 Antigravity 与 Codex。",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "用 research-loop 初始化一个新科研课题（MOPD 方向）并开始 Stage 0 选题立项",
+    "用 research-loop 继续当前课题，检查当前阶段门禁并推进",
+    "用 research-adversarial-audit 以盲审审稿人视角挑刺当前实验结果并做 Claim-to-Log 审计"
+  ]
+}

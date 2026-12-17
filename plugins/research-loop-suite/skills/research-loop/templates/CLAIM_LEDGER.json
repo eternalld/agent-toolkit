@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "description": "Stage 4 Claim-to-Log 证据链台账：每条宣称的实验结论都必须映射到真实存在的原始日志与可机器匹配的模式/数值。",
+  "claims": [
+    {
+      "id": "CLM-01",
+      "claim": "TODO: 填写论文/报告中的核心论点及关键数值",
+      "run_id": "TODO_RUN_MAIN",
+      "evidence_files": [
+        "TODO: logs/main_run.log"
+      ],
+      "expected_patterns": [
+        "TODO: 原始日志中必须出现的精确字符串或指标片段"
+      ],
+      "regex": false,
+      "notes": "可选补充说明"
+    }
+  ]
+}

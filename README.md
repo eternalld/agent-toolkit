@@ -23,6 +23,18 @@
 
 *(轻量内联流程图 / 时序图 / 状态机由 `doc-pipeline` 直接使用克制的 Mermaid 内嵌到 Markdown 中。)*
 
+### 2. `research-loop-suite`（科研全生命周期闭环套件）
+
+面向 AI/ML（内置 **MOPD** 与 **Harness RSI** 预设）与通用科研的 **7 阶段闭环工作流套件**，通过 **`.research/` 落盘状态机 + 确定性 Python 门禁脚本（零第三方依赖）+ 跨平台技能路由** 实现「阶段内微迭代 + 跨阶段证伪回退 + Stage 6 反哺下一轮 Stage 0」完整科研飞轮，由总调度技能 [`research-loop`](plugins/research-loop-suite/skills/research-loop/SKILL.md) 统一编排：
+
+| 阶段 | 技能 | 核心目的与准出门禁 | 上游来源 |
+| :--- | :--- | :--- | :--- |
+| **总入口** | **`research-loop`** | `.research/STATE.json` 状态机管理、门禁脚本调度、失败回退与 AGY/Codex 路由 | 本仓库自研 |
+| **Stage 0** | `research-topic-framing` | 文献痛点扫描、查重、收敛 RQ 与可证伪假设，落盘 `PROBLEM_SPEC.md` | 本仓库自研 |
+| **Stage 1 & 2** | `research-pilot-experiment` | 低成本 Pilot 冒烟（Go/No-Go）→ 公平全量主实验台账（`EXPERIMENT_LEDGER.md`）+ 只读 `eval/` 防篡改 | 本仓库自研 |
+| **Stage 3 & 4** | `research-adversarial-audit` | 独立盲审/跨模型挑刺消融（`CRITIQUE_LOG.md`）→ `audit_claims.py` 100% Claim-to-Log 原始日志核验 | 本仓库自研 |
+| **Stage 5 & 6** | `research-paper-close` | 联动 `doc-pipeline` 写作/出图/润色 + Rebuttal → 沉淀 `RESEARCH_WIKI.md` 孵化下一轮选题 | 本仓库自研 |
+
 ---
 
 ## 快速安装与同步（本地 & 服务器通用）
@@ -72,13 +84,25 @@ agent-toolkit/
 ├── README.md
 ├── LICENSE
 ├── install.sh                               # macOS & Linux 通用安装/同步脚本
+├── tests/
+│   └── test_research_loop.py                # 科研闭环状态机与门禁端到端测试
 └── plugins/
-    └── doc-writing-suite/                   # AGY 插件包（同时提取其中技能同步给 Codex）
+    ├── doc-writing-suite/                   # 文档写作套件（同时提取技能同步给 Codex）
+    │   ├── plugin.json
+    │   ├── README.md
+    │   ├── assets/logo.svg
+    │   └── skills/
+    │       └── doc-pipeline/SKILL.md
+    └── research-loop-suite/                 # 科研 7 阶段闭环套件（AGY & Codex 通用）
         ├── plugin.json
         ├── README.md
         ├── assets/logo.svg
         └── skills/
-            └── doc-pipeline/SKILL.md        # 总调度技能
+            ├── research-loop/               # 总调度器 + scripts/ (init/gate/audit) + templates/ (含 mopd & harness-rsi 预设)
+            ├── research-topic-framing/      # Stage 0
+            ├── research-pilot-experiment/   # Stage 1 & 2
+            ├── research-adversarial-audit/  # Stage 3 & 4
+            └── research-paper-close/        # Stage 5 & 6
 ```
 
 > 后续扩展新工具时：
@@ -92,7 +116,18 @@ agent-toolkit/
 
 在 Antigravity、AGY CLI 或 Codex 中直接说：
 
+### 文档写作 (`doc-writing-suite`)
 * **交互式共创模式（默认，适合重要方案 / PRD / RFC）**：
   > “用 `doc-pipeline` 帮我写一份 XX 系统的架构重构方案文档”
 * **全自动直出模式（适合日常文档 / 已有素材）**：
   > “用 `doc-pipeline` 快速模式，根据这些资料直接出终稿文档，复杂架构配 Excalidraw 图”
+
+### 科研闭环 (`research-loop-suite`)
+* **新课题立项（指定领域预设：`mopd` / `harness-rsi` / `general`）**：
+  > “用 `research-loop` 初始化当前课题（preset 选 `mopd`），进入 Stage 0 选题与问题定义”
+* **跨会话 / 跨机器续跑推进**：
+  > “用 `research-loop` 查看当前 `.research/` 状态，继续推进当前阶段并跑门禁校验”
+* **跨模型对抗盲审（如 AGY 跑实验 + Codex 跑审稿审计）**：
+  > “用 `research-adversarial-audit` 独立盲审当前实验台账、挑刺补消融并跑 Claim-to-Log 审计”
+* **假设证伪止损回退**：
+  > “Pilot 信号不成立，用 `research-loop` 把失败原因写入 `FAILED_EXPERIMENTS.md` 并回退到 Stage 0”
