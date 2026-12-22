@@ -1,14 +1,13 @@
 # Execution Environment & Multi-Machine Sync Spec (Stage 1 Lock)
 
-> 规则：明确实验运行的软硬件环境、隔离方式与 Mac ↔ GPU 服务器轻量同步约定，确保任意机器可复现。
+> 规则：本文件作为**多执行环境总索引**，在进入 Stage 2 前必须锁死（无 `TODO`）。各套训练/评测/沙箱环境的依赖锁、补丁与自检脚本独立存放在 `envs/<env>/`（含 `env.toml` + `doctor.py`），与只读 `eval/` 解耦。
 
-## 1. Hardware & Runtime Stack
-- **Compute Nodes**: TODO: 如 `8x H100 80GB (CUDA 12.4)` / `Local Mac M3 Max`
-- **Container / Env Isolation**: TODO: Docker 镜像 tag 或 `uv.lock` / `conda env export` 路径
-- **Core Frameworks & Versions**:
-  - Training / RL / Distillation: TODO（如 `verl==x.y.z` / `NeMo-RL` / `PyTorch 2.x`）
-  - Inference / Rollout Engine: TODO（如 `vLLM==x.y.z` / `SGLang==x.y.z`，MOPD 须记录与 Trainer 的 logprob 对齐误差上限）
-  - Agent Sandbox (if Harness RSI): TODO（如 Docker / Firecracker / 只读挂载卷、网络隔离、单任务超时与内存上限）
+## 1. Environment Registry
+
+| EnvID | Role | Dir | Compute / Sandbox | Core Stack & Lock | Health Check |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| TODO_TRAIN | train | `envs/train/` | TODO: GPU / CUDA | TODO: `uv.lock` / `pixi.toml` / patches | `python3 envs/train/doctor.py` |
+| TODO_EVAL | eval_sandbox | `envs/eval_sandbox/` | TODO: `bwrap` / container | TODO: verifier deps | `python3 envs/eval_sandbox/doctor.py` |
 
 ## 2. Determinism & Run Isolation
 - **Fixed Seeds**: TODO（如 `seeds: [42, 137, 2026]`）
@@ -16,5 +15,5 @@
 - **Large Artifacts Storage**: `runs/`、`data/`、模型权重（`checkpoints/`）存放在 GPU 机本地大盘/共享存储并 `.gitignore`。
 
 ## 3. Multi-Machine Lightweight Sync Protocol
-- **Git-Tracked Truth**: `.research/`、`notes/`、`eval/`、`src/`、`configs/`、`scripts/`、`results/`（含 `results/logs/<RunID>/` 轻量证据包）通过 Git 在 Mac 与 Linux 服务器间同步。
-- **Evidence Promotion**: 每次关键实验完成后，在 GPU 机运行 `sync_evidence.py --root . --run-dir runs/<dir> --run-id <RunID>`，仅把轻量日志/指标/配置和 SHA-256 清单归档到 `results/logs/<RunID>/` 再 `git push`，Mac 端拉取后即可直接运行 `audit_claims.py` 和跨模型盲审。
+- **Git-Tracked Truth**: `.research/`、`notes/`、`envs/`、`eval/`、`src/`、`configs/`、`scripts/`、`results/`（含 `results/logs/<RunID>/` 与 `results/aggregated/`）通过 Git 在 Mac 与 Linux 服务器间同步。
+- **Evidence Promotion**: 关键实验完成后运行 `sync_evidence.py --root . --run-dir runs/<dir> --run-id <RunID>` 归档轻量证据包并 `git push`，Mac 端拉取后即可直接运行 `audit_claims.py` 与跨模型盲审。

@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -23,8 +24,11 @@ from init_research import STAGE_NAMES
 
 HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 TODO_RE = re.compile(r"\bTODO(?:_[A-Z0-9_]+)?\b")
+SHA256_LINE_RE = re.compile(r"^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$")
 CYCLE_ARCHIVE_FILES = [
     "PROBLEM_SPEC.md",
+    "BENCHMARK_SPEC.md",
+    "ENV_SPEC.md",
     "PILOT_REPORT.md",
     "EXPERIMENT_LEDGER.md",
     "CRITIQUE_LOG.md",
@@ -197,6 +201,77 @@ def is_inside_git_repo(root: Path) -> bool:
         return False
 
 
+def check_external_sha256_manifests(root: Path, readonly_paths: list[str]) -> list[str]:
+    """Verify data.sha256 manifests inside read-only paths (guards external/shared-disk datasets).
+
+    Format per line: `<64-hex-sha256>  <path>` (comments starting with `#` and blank lines ignored).
+    - Relative paths are resolved relative to the manifest's parent dir (or repo root) and MUST exist.
+    - Absolute external paths (e.g. GPU server shared disk) are verified whenever present on the
+      current machine; if absent on a lightweight laptop/Mac, they are skipped without error.
+    """
+    errors: list[str] = []
+    for rel in readonly_paths:
+        target = (root / rel).resolve()
+        if not is_within(target, root) or not target.is_dir():
+            continue
+        for manifest in sorted(target.rglob("data.sha256")):
+            if manifest.is_symlink() or not manifest.is_file():
+                continue
+            rel_manifest = manifest.relative_to(root).as_posix()
+            for lineno, raw in enumerate(manifest.read_text(encoding="utf-8").splitlines(), start=1):
+                line = raw.strip()
+                if not line or line.startswith("#"):
+                    continue
+                m = SHA256_LINE_RE.match(line)
+                if not m:
+                    errors.append(f"Invalid sha256 entry in {rel_manifest}:{lineno}: '{line[:80]}'")
+                    continue
+                expected_hash = m.group(1).lower()
+                raw_target = m.group(2).strip()
+                p = Path(raw_target)
+                if p.is_absolute():
+                    if not p.is_file():
+                        continue  # External shared-disk asset not mounted on this machine (e.g. laptop)
+                    resolved = p
+                else:
+                    cand_local = (manifest.parent / p).resolve()
+                    cand_root = (root / p).resolve()
+                    resolved = cand_local if cand_local.is_file() else cand_root
+                    if not resolved.is_file():
+                        errors.append(f"Missing manifest target in {rel_manifest}:{lineno}: '{raw_target}'")
+                        continue
+                actual_hash = _sha256_file(resolved)
+                if actual_hash != expected_hash:
+                    errors.append(
+                        f"External data SHA-256 mismatch in {rel_manifest}:{lineno} ({raw_target}): "
+                        f"expected {expected_hash[:12]}..., got {actual_hash[:12]}..."
+                    )
+    return errors
+
+
+def check_benchmark_spec_tomls(root: Path) -> list[str]:
+    """Validate any eval/benchmarks/*/spec.toml files (syntax + no unresolved TODOs)."""
+    errors: list[str] = []
+    bench_root = (root / "eval" / "benchmarks").resolve()
+    if not bench_root.is_dir():
+        return errors
+    for spec in sorted(bench_root.glob("*/spec.toml")):
+        if spec.is_symlink() or not spec.is_file():
+            continue
+        rel = spec.relative_to(root).as_posix()
+        text = spec.read_text(encoding="utf-8")
+        todos = find_todos(text)
+        if todos:
+            errors.append(f"{rel} has unresolved TODO markers ({todos[0]})")
+        try:
+            parsed = tomllib.loads(text)
+            if not isinstance(parsed, dict) or not parsed:
+                errors.append(f"{rel} must parse to a non-empty TOML table.")
+        except Exception as exc:
+            errors.append(f"Invalid TOML syntax in {rel}: {exc}")
+    return errors
+
+
 def check_readonly_paths(root: Path, state: dict) -> list[str]:
     readonly_paths = list(state.get("readonly_paths", []))
     if not readonly_paths:
@@ -232,6 +307,9 @@ def check_readonly_paths(root: Path, state: dict) -> list[str]:
                 errors.append(f"Read-only file tampered since Stage 1 lock (SHA-256 mismatch): {rel_file}")
         for rel_file in sorted(set(current) - set(baseline)):
             errors.append(f"Unexpected new file added inside read-only path since Stage 1 lock: {rel_file}")
+
+    # 3. Verify external/shared-disk data.sha256 manifests under read-only paths
+    errors.extend(check_external_sha256_manifests(root, readonly_paths))
 
     return errors
 
@@ -329,6 +407,10 @@ def check_stage_1(root: Path, _state: dict) -> tuple[bool, list[str], list[str]]
             )
         elif len(substantive_text(spec_text)) < 24:
             errors.append(f"{spec_name} appears empty or lacks concrete specification content.")
+
+    # Validate structured per-benchmark spec.toml & external data.sha256 manifests (when present)
+    errors.extend(check_benchmark_spec_tomls(root))
+    errors.extend(check_external_sha256_manifests(root, list(_state.get("readonly_paths", []))))
 
     if not errors:
         notes.append(

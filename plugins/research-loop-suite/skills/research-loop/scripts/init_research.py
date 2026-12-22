@@ -42,6 +42,7 @@ SCAFFOLD_DIRS = [
     "notes/literature/papers",
     "notes/ideas",
     "notes/decisions",
+    "envs",
     "data/raw",
     "data/processed",
     "eval/benchmarks",
@@ -54,6 +55,7 @@ SCAFFOLD_DIRS = [
     "results/tables",
     "results/figures",
     "results/logs",
+    "results/aggregated",
     "results/case_studies",
     "results/paper",
 ]
@@ -93,9 +95,9 @@ results/paper/*.synctex.gz
 PROJECT_AGENTS_MD = """# Research Project Rules (AGENTS.md)
 
 1. **State-First**: Before editing code or running experiments, read `.research/STATE.json`, `.research/PRESET_RULES.md`, and `.research/FAILED_EXPERIMENTS.md`.
-2. **Read-Only Guardrails**: NEVER modify `eval/`, `eval/ood_heldout/`, or `data/raw/` to make metrics look better.
-3. **Immutable Runs**: Write every experiment run to an isolated directory `runs/<YYYYMMDD>_s<stage>_<RunID>/` containing `config.yaml`, `git_commit.txt`, `stdout.log`, and `metrics.jsonl`. Never overwrite previous run logs.
-4. **Multi-Machine Lightweight Sync**: Keep heavy artifacts inside `runs/` and `data/` (git-ignored). After key runs on GPU servers, promote lightweight evidence via `sync_evidence.py` into Git-tracked `results/logs/<RunID>/` and register that path in `.research/EXPERIMENT_LEDGER.md`.
+2. **Read-Only Eval Guardrail**: NEVER modify `eval/`, `eval/ood_heldout/`, or `data/raw/` to make metrics look better. Each benchmark lives in its own `eval/benchmarks/<bench>/` folder (`spec.toml`, optional `data.sha256`, `eval.py`, `test_oracle.py`).
+3. **Decoupled Environments**: Keep runtime/sandbox environments under `envs/<env>/` (`env.toml`, lock/patch files, `doctor.py`), separate from read-only `eval/`. Run `doctor.py` before large GPU jobs.
+4. **Immutable Runs & Light Sync**: Keep heavy artifacts in `runs/` and `data/` (git-ignored). Promote lightweight evidence via `sync_evidence.py` into `results/logs/<RunID>/`, keep aggregated metrics in `results/aggregated/`, and register runs in `.research/EXPERIMENT_LEDGER.md`.
 5. **Hard Gate Discipline**: Advance or backtrack stages only via `gate_check.py`, and verify all quantitative claims via `audit_claims.py`.
 """
 

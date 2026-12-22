@@ -60,6 +60,8 @@ class TestResearchLoopSuite(unittest.TestCase):
         self.assertTrue((self.proj / ".gitignore").is_file())
         self.assertTrue((self.proj / "notes" / "literature" / "survey_summary.md").is_file())
         self.assertTrue((self.proj / "eval" / "ood_heldout").is_dir())
+        self.assertTrue((self.proj / "envs").is_dir())
+        self.assertTrue((self.proj / "results" / "aggregated").is_dir())
         self.assertIn("Tokenizer & Logprob Alignment", (self.proj / ".research" / "PRESET_RULES.md").read_text("utf-8"))
         # Commit scaffolded files so eval/ starts clean in git
         subprocess.run(["git", "add", "."], cwd=self.proj, check=True)
@@ -366,7 +368,82 @@ Evaluated up to 1.5B student models; long-horizon multi-turn tool trajectories r
         self.assertEqual(final_state["cycle"], 2)
         # Verify Cycle 1 artifacts were archived and Cycle 2 PROBLEM_SPEC was reset (blocks immediate re-advance)
         self.assertTrue((self.proj / ".research" / "archive" / "cycle_1" / "PROBLEM_SPEC.md").is_file())
+        self.assertTrue((self.proj / ".research" / "archive" / "cycle_1" / "BENCHMARK_SPEC.md").is_file())
+        self.assertTrue((self.proj / ".research" / "archive" / "cycle_1" / "ENV_SPEC.md").is_file())
         self.assertNotEqual(run_py("gate_check.py", "--root", str(self.proj), "--stage", "0").returncode, 0)
+
+    def test_multi_benchmark_spec_toml_and_external_sha256_guard(self) -> None:
+        import hashlib
+
+        self.assertEqual(
+            run_py("init_research.py", "--root", str(self.proj), "--preset", "mopd", "--scaffold-repo").returncode,
+            0,
+        )
+        # Prepare Stage 1 artifacts
+        (self.proj / "logs").mkdir(exist_ok=True)
+        (self.proj / "logs" / "p.log").write_text("ok=1\n", encoding="utf-8")
+        (self.proj / ".research" / "PILOT_REPORT.md").write_text(
+            "# Pilot\n- **Decision**: GO\n- **Evidence Log Paths**:\n  - logs/p.log\n## Signal Diagnosis & Go / No-Go Rationale\nClear positive gain observed across pilot slice.\n",
+            encoding="utf-8",
+        )
+        (self.proj / ".research" / "BENCHMARK_SPEC.md").write_text(
+            "# Benchmarks\n| BenchmarkID | Tier | Dir |\n| aime | primary | eval/benchmarks/aime/ |\n",
+            encoding="utf-8",
+        )
+        (self.proj / ".research" / "ENV_SPEC.md").write_text(
+            "# Envs\n| EnvID | Role | Dir |\n| train | train | envs/train/ |\n",
+            encoding="utf-8",
+        )
+        state = json.loads((self.proj / ".research" / "STATE.json").read_text("utf-8"))
+        state["stage"] = 1
+        (self.proj / ".research" / "STATE.json").write_text(json.dumps(state), encoding="utf-8")
+
+        # Create external dataset outside repo root + benchmark subdir with spec.toml & data.sha256
+        ext_dir = Path(self._tmp.name) / "shared_disk_dataset"
+        ext_dir.mkdir()
+        ext_file = ext_dir / "aime24.parquet"
+        ext_file.write_bytes(b"original-eval-dataset-bytes")
+        ext_hash = hashlib.sha256(ext_file.read_bytes()).hexdigest()
+
+        bench_dir = self.proj / "eval" / "benchmarks" / "aime"
+        bench_dir.mkdir(parents=True)
+        (bench_dir / "spec.toml").write_text('id = "aime"\ntemperature = TODO\n', encoding="utf-8")
+        # 1. Invalid TOML / TODO in spec.toml must block Stage 1
+        r_bad = run_py("gate_check.py", "--root", str(self.proj), "--stage", "1")
+        self.assertNotEqual(r_bad.returncode, 0)
+        self.assertIn("spec.toml", r_bad.stdout)
+
+        # 2. Valid spec.toml + data.sha256 (including an unmounted laptop absolute path) must pass Stage 1
+        (bench_dir / "spec.toml").write_text(
+            'id = "aime"\nenv_ref = "envs/eval_sandbox"\n[decoding]\ntemperature = 0.6\nn = 64\n',
+            encoding="utf-8",
+        )
+        (bench_dir / "data.sha256").write_text(
+            f"# External datasets\n{ext_hash}  {ext_file}\n"
+            f"{'0' * 64}  /nonexistent/gpu_only/unmounted.parquet\n",
+            encoding="utf-8",
+        )
+        subprocess.run(["git", "add", "."], cwd=self.proj, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "lock bench"], cwd=self.proj, check=True)
+        r_ok = run_py("gate_check.py", "--root", str(self.proj), "--advance")
+        self.assertEqual(r_ok.returncode, 0, r_ok.stderr + r_ok.stdout)
+
+        # 3. Prepare Stage 2 ledger, then tamper external dataset -> Stage 2 MUST fail!
+        (self.proj / "results" / "logs" / "R1").mkdir(parents=True, exist_ok=True)
+        (self.proj / "results" / "logs" / "R1" / "stdout.log").write_text("acc=0.5\n", encoding="utf-8")
+        (self.proj / ".research" / "EXPERIMENT_LEDGER.md").write_text(
+            "| RunID | Role | Method | Benchmark | Env | Commit | Seed | PrimaryMetric | LogPath | Notes |\n"
+            "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n"
+            "| B1 | baseline | Base | aime | train | aaa | 42 | 10.0 | results/logs/R1/stdout.log | b |\n"
+            "| M1 | main | Main | aime | train | bbb | 42 | 15.0 | results/logs/R1/stdout.log | m |\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(run_py("gate_check.py", "--root", str(self.proj), "--stage", "2").returncode, 0)
+
+        ext_file.write_bytes(b"tampered-eval-dataset-bytes")
+        r_tamper = run_py("gate_check.py", "--root", str(self.proj), "--stage", "2")
+        self.assertNotEqual(r_tamper.returncode, 0)
+        self.assertIn("External data SHA-256 mismatch", r_tamper.stdout)
 
     def test_adversarial_gate_bypass_protections(self) -> None:
         # Init scaffolded project
