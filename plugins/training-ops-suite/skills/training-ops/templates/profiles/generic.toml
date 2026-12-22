@@ -1,0 +1,55 @@
+# Generic base profile (merged first; any project profile or experiment card can override any key)
+schema_version = 1
+paradigm = "generic"
+
+[thresholds]
+disk_free_min_gb = 50.0
+disk_safety_margin_ratio = 1.25
+smoke_steps_min = 2
+max_evidence_kb = 2048
+max_null_rate = 0.01
+max_duplicate_rate = 0.15
+max_train_eval_overlap = 0.0
+power_stall_watts = 80.0
+max_step_stall_minutes = 20
+max_truncation_rate = 0.85
+
+[modes.lite]
+require_heavy_root_approval = true
+require_decontamination = false
+require_smoke_test = true
+require_eval_parity = false
+
+[modes.standard]
+require_heavy_root_approval = true
+require_decontamination = true
+require_smoke_test = true
+require_eval_parity = true
+
+[modes.strict]
+require_heavy_root_approval = true
+require_decontamination = true
+require_smoke_test = true
+require_eval_parity = true
+non_waivable_checks = [
+  "readonly_eval_integrity",
+  "train_eval_decontamination",
+  "fail_closed_denominator",
+  "no_fabricated_logs",
+  "heavy_root_approved"
+]
+
+[cluster]
+launcher = "local"                 # local | ssh | slurm | k8s
+isolated_cache_env_vars = [
+  "TRITON_CACHE_DIR",
+  "TORCHINDUCTOR_CACHE_DIR",
+  "VLLM_CACHE_ROOT",
+  "RAY_TMPDIR"
+]
+
+[monitoring]
+log_format = "regex"               # regex | jsonl
+metric_transforms = {}
+required_assertions = []
+guardrails = []

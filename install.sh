@@ -8,12 +8,14 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AGY_PLUGINS_DIR="${AGY_PLUGINS_DIR:-$HOME/.gemini/config/plugins}"
 AGY_SKILLS_DIR="${AGY_SKILLS_DIR:-$HOME/.gemini/config/skills}"
 CODEX_SKILLS_DIR="${CODEX_SKILLS_DIR:-$HOME/.codex/skills}"
+CODEX_SYMLINK_DIR="${CODEX_SYMLINK_DIR:-}"
 GITHUB_BASE="${GITHUB_BASE:-https://github.com}"
 
 INSTALL_AGY=1
 INSTALL_CODEX=1
 SKIP_UPSTREAM=0
 DRY_RUN=0
+SELECTED_PLUGIN_DIRS=()
 
 usage() {
   cat <<'EOF'
@@ -26,6 +28,9 @@ Options:
   --all             Install for both Antigravity and Codex (default)
   --agy             Install for Antigravity / AGY CLI only (~/.gemini/config/plugins)
   --codex           Install for Codex only (~/.codex/skills)
+  --plugin <name>   Sync a local plugin (repeatable, defaults to all local plugins)
+  --codex-symlink-dir <dir>
+                    Create or update links to installed Codex skills in this dir
   --skip-upstream   Sync local repo plugins/skills only; skip fetching upstream GitHub skills
   --dry-run         Print actions without modifying any files
   -h, --help        Show this help message
@@ -34,6 +39,7 @@ Environment variables:
   GITHUB_BASE       Override GitHub base URL (default: https://github.com)
   AGY_PLUGINS_DIR   Override AGY plugins dir (default: ~/.gemini/config/plugins)
   CODEX_SKILLS_DIR  Override Codex skills dir (default: ~/.codex/skills)
+  CODEX_SYMLINK_DIR Optional Codex symlink dir (overridden by --codex-symlink-dir)
 EOF
 }
 
@@ -50,6 +56,26 @@ while [[ $# -gt 0 ]]; do
     --codex)
       INSTALL_AGY=0
       INSTALL_CODEX=1
+      ;;
+    --plugin)
+      if [[ -z "${2:-}" || "$2" == --* ]]; then
+        echo "Error: --plugin requires a plugin name." >&2
+        exit 1
+      fi
+      if [[ "$2" == */* || "$2" == "." || "$2" == ".." || ! -d "$SCRIPT_DIR/plugins/$2" ]]; then
+        echo "Error: Unknown plugin '$2' in $SCRIPT_DIR/plugins." >&2
+        exit 1
+      fi
+      SELECTED_PLUGIN_DIRS+=("$SCRIPT_DIR/plugins/$2")
+      shift
+      ;;
+    --codex-symlink-dir)
+      if [[ -z "${2:-}" || "$2" == --* ]]; then
+        echo "Error: --codex-symlink-dir requires a directory." >&2
+        exit 1
+      fi
+      CODEX_SYMLINK_DIR="$2"
+      shift
       ;;
     --skip-upstream)
       SKIP_UPSTREAM=1
@@ -97,18 +123,102 @@ cleanup() {
 }
 trap cleanup EXIT
 
+resolve_skill_link() {
+  local target="$1" next
+  local hops=0
+  # Older readlink versions lack -f, and missing parent directories can make it fail.
+  if next="$(readlink -f "$target" 2>/dev/null)"; then
+    printf '%s\n' "$next"
+    return
+  fi
+  while [[ -L "$target" ]]; do
+    if [[ "$hops" -ge 40 ]]; then
+      printf "Error: Cannot resolve skill symlink '%s'.\n" "$1" >&2
+      return 1
+    fi
+    next="$(readlink "$target")" || return 1
+    if [[ "$next" == /* ]]; then
+      target="$next"
+    else
+      target="$(dirname "$target")/$next"
+    fi
+    hops=$((hops + 1))
+  done
+  printf '%s\n' "$target"
+}
+
 copy_dir_clean() {
-  local src="$1"
-  local dst="$2"
+  local src="$1" dst="$2"
+  local target="$dst" link_parent source_dir
+  if [[ -L "$dst" ]]; then
+    target="$(resolve_skill_link "$dst")"
+  fi
   if [[ "$DRY_RUN" -eq 1 ]]; then
-    log "[dry-run] sync $src -> $dst"
+    log "[dry-run] sync $src -> $target"
     return 0
   fi
-  rm -rf "$dst"
-  mkdir -p "$dst"
-  cp -RL "$src/." "$dst/"
-  find "$dst" -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
-  find "$dst" -name "*.py[co]" -type f -delete 2>/dev/null || true
+  if [[ -L "$dst" ]]; then
+    mkdir -p -- "$target"
+    target="$(cd -P -- "$target" && pwd -P)"
+    link_parent="$(cd -P -- "$(dirname "$dst")" && pwd -P)"
+    source_dir="$(cd -P -- "$src" && pwd -P)"
+    if [[ "$target" == / || "$link_parent/" == "$target/"* || "$source_dir/" == "$target/"* ]]; then
+      printf "Error: Skill symlink '%s' points to an overlapping directory '%s'.\n" "$dst" "$target" >&2
+      return 1
+    fi
+    # Security guard: refuse to wipe a symlink target unless it is empty or already a skill directory.
+    if [[ -n "$(ls -A "$target" 2>/dev/null)" && ! -f "$target/SKILL.md" ]]; then
+      printf "Error: Refusing to clear non-skill symlink target '%s' for '%s' (missing SKILL.md).\n" "$target" "$dst" >&2
+      return 1
+    fi
+    find "$target" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+  else
+    rm -rf -- "$target"
+    mkdir -p -- "$target"
+  fi
+  cp -RL "$src/." "$target/"
+  find "$target" -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
+  find "$target" -name "*.py[co]" -type f -delete 2>/dev/null || true
+}
+
+normalize_dir_path() {
+  local raw="$1"
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import os, sys; print(os.path.abspath(os.path.normpath(sys.argv[1])))' "$raw"
+    return 0
+  fi
+  if [[ "$raw" != /* ]]; then
+    raw="$PWD/$raw"
+  fi
+  printf '%s\n' "$raw"
+}
+
+sync_codex_skill() {
+  local src="$1" skill_name="$2"
+  local codex_root dst link
+  codex_root="$(normalize_dir_path "$CODEX_SKILLS_DIR")"
+  dst="$codex_root/$skill_name"
+  copy_dir_clean "$src" "$dst"
+
+  if [[ -z "$CODEX_SYMLINK_DIR" ]]; then
+    return 0
+  fi
+  local link_root
+  link_root="$(normalize_dir_path "$CODEX_SYMLINK_DIR")"
+  if [[ "$codex_root" == "$link_root" || "$codex_root" -ef "$link_root" ]]; then
+    return 0
+  fi
+  link="$link_root/$skill_name"
+  if [[ -e "$link" && ! -L "$link" ]]; then
+    printf "Error: Cannot create Codex symlink '%s': path already exists.\n" "$link" >&2
+    return 1
+  fi
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    log "[dry-run] link $link -> $dst"
+    return 0
+  fi
+  mkdir -p -- "$link_root"
+  ln -sfn -- "$dst" "$link"
 }
 
 sync_repo_plugins() {
@@ -117,7 +227,13 @@ sync_repo_plugins() {
   fi
 
   local plugin_dir plugin_name skill_dir skill_name
-  for plugin_dir in "$SCRIPT_DIR/plugins"/*; do
+  local plugin_dirs
+  if [[ -n "${SELECTED_PLUGIN_DIRS[0]:-}" ]]; then
+    plugin_dirs=("${SELECTED_PLUGIN_DIRS[@]}")
+  else
+    plugin_dirs=("$SCRIPT_DIR/plugins"/*)
+  fi
+  for plugin_dir in "${plugin_dirs[@]}"; do
     [[ -d "$plugin_dir" ]] || continue
     plugin_name="$(basename "$plugin_dir")"
 
@@ -151,7 +267,7 @@ sync_repo_plugins() {
         fi
         if [[ "$INSTALL_CODEX" -eq 1 ]]; then
           log "Syncing skill '$skill_name' -> Codex ($CODEX_SKILLS_DIR/$skill_name)"
-          copy_dir_clean "$skill_dir" "$CODEX_SKILLS_DIR/$skill_name"
+          sync_codex_skill "$skill_dir" "$skill_name"
         fi
       done
     fi
@@ -174,7 +290,7 @@ sync_standalone_skills() {
     fi
     if [[ "$INSTALL_CODEX" -eq 1 ]]; then
       log "Syncing standalone skill '$skill_name' -> Codex ($CODEX_SKILLS_DIR/$skill_name)"
-      copy_dir_clean "$skill_dir" "$CODEX_SKILLS_DIR/$skill_name"
+      sync_codex_skill "$skill_dir" "$skill_name"
     fi
   done
 }
@@ -190,7 +306,7 @@ install_upstream_skill() {
   fi
   if [[ "$INSTALL_CODEX" -eq 1 ]]; then
     log "Installing upstream '$skill_name' -> Codex ($CODEX_SKILLS_DIR/$skill_name)"
-    copy_dir_clean "$src" "$CODEX_SKILLS_DIR/$skill_name"
+    sync_codex_skill "$src" "$skill_name"
   fi
 }
 
@@ -254,13 +370,32 @@ fetch_and_install_upstream() {
   install_upstream_skill "$TMP_DIR/visual-explainer" "visual-explainer" "doc-writing-suite"
 }
 
+plugin_selected() {
+  local wanted="$1" dir
+  if [[ -z "${SELECTED_PLUGIN_DIRS[0]:-}" ]]; then
+    return 0
+  fi
+  for dir in "${SELECTED_PLUGIN_DIRS[@]}"; do
+    if [[ "$(basename "$dir")" == "$wanted" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
 main() {
   log "Starting sync (AGY=$INSTALL_AGY, Codex=$INSTALL_CODEX, SkipUpstream=$SKIP_UPSTREAM, DryRun=$DRY_RUN)"
   sync_repo_plugins
-  sync_standalone_skills
+  if [[ -z "${SELECTED_PLUGIN_DIRS[0]:-}" ]]; then
+    sync_standalone_skills
+  fi
 
   if [[ "$SKIP_UPSTREAM" -eq 0 ]]; then
-    fetch_and_install_upstream
+    if plugin_selected "doc-writing-suite"; then
+      fetch_and_install_upstream
+    else
+      log "Skipping upstream fetch (doc-writing-suite not selected via --plugin)."
+    fi
   else
     log "Skipping upstream fetch (--skip-upstream)."
   fi

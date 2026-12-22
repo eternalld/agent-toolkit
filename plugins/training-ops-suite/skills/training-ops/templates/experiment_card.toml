@@ -1,0 +1,83 @@
+# Generic Experiment Contract Template (format-agnostic: may be saved as .toml, .json, or .yaml with any filename)
+schema_version = 1
+
+[meta]
+run_id = "demo-run-001"
+title = "Replace with concise experiment title"
+mode = "standard"                  # lite | standard | strict
+paradigm = "generic"               # generic | sft | grpo | mopd | agent-eval | custom
+profile_paths = []                 # optional extra profile paths (.toml / .json / .yaml)
+
+[objective]
+stage = "pilot_or_main"
+hypothesis = "State one concrete, falsifiable expectation."
+success_criteria = "Define Go criteria before launching."
+stop_criteria = "Define No-Go / early-stop criteria before launching."
+
+[paths]
+repo_root = "."
+heavy_root = ""                    # Heavy checkpoints/rollouts root (MUST be user-approved before creating)
+approved_heavy_root = ""           # Exact approved heavy_root path (prevents cross-path inheritance)
+results_root = "results/logs"
+readonly_eval = []                 # Optional read-only eval directories/files
+local_cache_root = ""              # Node-local fast disk for JIT/temp caches
+heavy_root_approved = false        # Blocker in standard/strict until user explicitly approves heavy_root
+
+[model]
+init_model = ""
+precision = "bf16"                 # bf16 | fp16 | fp8 | fp32
+attention_impl = "flash_attention_2"
+compile_mode = "eager"             # eager | torch_compile
+seed = 42
+stop_token_ids = []
+
+[training]
+framework = "custom"               # verl | ms-swift | trl | megatron | custom
+batch_unit = "prompt"              # prompt | rollout (controls off-policy inner_updates formula)
+global_batch_size = 64
+mini_batch_size = 16
+micro_batch_size_per_gpu = 1
+dp_size = 8
+n_responses = 1
+ppo_epochs = 1
+learning_rate = 1.5e-6
+max_prompt_length = 2048
+max_response_length = 4096
+total_steps = 100
+grad_clip = 1.0
+save_freq = 50
+save_contents = ["hf_model"]
+save_total_limit = 3
+
+[controls]
+baseline = "baseline-model-or-arm"
+reference_upper_bound = ""
+paired_prompt_order = true
+arms = [
+  { name = "baseline", changes = "reference setup" },
+  { name = "candidate", changes = "single controlled modification" }
+]
+
+[data]
+train_files = []
+val_files = []
+domains = []
+domain_sampling_ratio = {}
+deduplicated = false
+
+[eval]
+spec_paths = []
+benchmarks = []
+aggregation = "macro_avg"
+estimated_eval_rollouts = 0
+estimated_eval_disk_gb = 0.0
+
+[budget]
+estimated_train_hours = 0.0
+estimated_eval_hours = 0.0
+estimated_checkpoint_gb = 0.0
+estimated_total_disk_gb = 0.0
+
+[integrations]
+research_loop = "auto"             # auto | enabled | disabled
+state_file = "ops_manifest.json"

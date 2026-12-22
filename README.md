@@ -35,6 +35,20 @@
 | **Stage 3 & 4** | `research-adversarial-audit` | 独立盲审/跨模型挑刺消融（`CRITIQUE_LOG.md`）→ `audit_claims.py` 100% Claim-to-Log 原始日志核验 | 本仓库自研 |
 | **Stage 5 & 6** | `research-paper-close` | 联动 `doc-pipeline` 写作/出图/润色 + Rebuttal → 沉淀 `RESEARCH_WIKI.md` 孵化下一轮选题 | 本仓库自研 |
 
+### 3. `training-ops-suite`（模型训练与复现工程套件）
+
+面向 SFT、GRPO/RL、多教师同策略蒸馏（MOPD）与 Agent 评测的**通用模型训练与复现工程套件**，与 `research-loop-suite` 正交互补（既可嵌入 Stage 1–2，也可脱离科研闭环独立使用）。采用 **Schema 驱动 + 零硬编码** 设计，支持 `lite` / `standard` / `strict` 三档严格度与 `.toml`/`.json`/`.yaml` 任意命名配置，由轻量中枢 [`training-ops`](plugins/training-ops-suite/skills/training-ops/SKILL.md) 统筹 6 个分层子技能：
+
+| 层级 | 优先级 | 技能 | 核心职责 |
+| :--- | :---: | :--- | :--- |
+| **中枢入口** | — | **`training-ops`** | 三档严格度路由、范式 Profile 叠加、运行状态卡与单次豁免（`waivers`）、零依赖检查脚本承载 |
+| **L1 契约** | **P0** | `experiment-design-check` | 目标/基线/单变量消融、精度算子锁、拓扑不变量、全链路预算与重型实验总目录显式审批门禁 |
+| **L2 数据评测** | **P0** | `data-and-eval-audit` | 数据分布/重复/长度/去污染审计、只读黄金标签自检、裁判正负单测、生效评测参数一致性 |
+| **L3 集群冒烟** | **P0** | `cluster-and-smoke-test` | 多机资源与动态挂载点余量、工作树真实补丁逆向校验、真实沙箱探针、2–5 步冒烟测速与开关断言 |
+| **L4 巡检守护** | **P1** | `training-monitor` | 无头守护、功率(W)+步数看门狗、声明式指标变换与异常止损清理 |
+| **L5 评测归档** | **P1** | `eval-and-report` | 检查点交付冒烟、两阶段评测防原地污染与 cgroup 核数适配、Fail-Closed 汇总与轻重资产分离 |
+| **L6 迁移复利** | **P2** | `recipe-transfer-guide` | 跨基座架构/词表/思考控制符/并行缩放、跨领域 Token 配平与强制重立新基线 |
+
 ---
 
 ## 快速安装与同步（本地 & 服务器通用）
@@ -67,6 +81,13 @@ bash install.sh --codex
 
 # 仅同步本仓库自研技能与配置，跳过拉取上游 GitHub 仓库（修改 doc-pipeline 后快速同步）
 bash install.sh --skip-upstream
+
+# 仅同步指定插件（可重复传入），并保留既有持久化软链
+bash install.sh --plugin training-ops-suite --skip-upstream
+
+# 若 Codex 持久化目录与 ~/.codex/skills 分离，自动维护软链
+CODEX_SKILLS_DIR=/path/to/persistent/.codex/skills \
+  bash install.sh --plugin training-ops-suite --codex-symlink-dir "$HOME/.codex/skills" --skip-upstream
 
 # 预览将执行的步骤，不写入文件
 bash install.sh --dry-run

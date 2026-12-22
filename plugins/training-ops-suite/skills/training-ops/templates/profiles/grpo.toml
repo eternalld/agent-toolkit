@@ -1,0 +1,33 @@
+# RL / GRPO paradigm overlay (composable with generic.toml)
+schema_version = 1
+paradigm = "grpo"
+
+[checks]
+require_dp_divisibility = true
+
+[thresholds]
+max_over_limit_rate = 0.70
+
+[monitoring]
+watch_metrics = [
+  "reward/mean",
+  "score/answer_score/max",
+  "actor/entropy",
+  "actor/ppo_kl",
+  "actor/pg_clipfrac",
+  "response_length/clip_ratio"
+]
+guardrails = [
+  { metric = "response_length/clip_ratio", op = "<=", value = 0.70, severity = "advisory" },
+  { metric = "actor/ppo_kl", op = "<=", value = 0.50, severity = "blocker" },
+  { metric = "actor/entropy", op = ">=", value = 0.05, severity = "blocker" }
+]
+
+[manual_checklist]
+items = [
+  "require_verifier_negative_tests: run malformed/empty/timeout negative unit tests on verifier",
+  "require_format_vs_accuracy_split: log format reward separately from correctness accuracy",
+  "require_sandbox_real_probe: run check_cluster_smoke.py probe with real sandbox isolation flags",
+  "check_zero_advantage_groups: monitor fraction of rollout groups with zero advantage variance",
+  "check_rollout_trainer_drift: verify rollout engine weights stay synchronized with trainer"
+]

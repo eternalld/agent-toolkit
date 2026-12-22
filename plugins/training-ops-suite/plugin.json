@@ -1,0 +1,12 @@
+{
+  "name": "training-ops-suite",
+  "displayName": "模型训练与复现工程套件",
+  "version": "1.0.0",
+  "description": "面向 LLM/RL/蒸馏/Agent 评测的通用模型训练与复现工程套件（实验设计核对 → 数据与评测审计 → 集群与冒烟测速 → 训练监控与止损 → 批量评测与归档 → 跨模型跨领域迁移），采用 Schema 驱动与零硬编码设计，支持 lite/standard/strict 三档严格度、可插拔范式 Profile（.toml/.json/.yaml 任意命名）以及 Antigravity 与 Codex 跨平台复用。",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "用 training-ops 对当前模型复现任务做 standard 档启动前体检（实验设计核对 + 数据评测审计 + 集群冒烟测速）",
+    "用 training-monitor 巡检正在运行的训练日志与显卡功率，排查是否触发异常止损红线",
+    "用 eval-and-report 汇总多组消融检查点评测结果并按轻重资产分离归档"
+  ]
+}

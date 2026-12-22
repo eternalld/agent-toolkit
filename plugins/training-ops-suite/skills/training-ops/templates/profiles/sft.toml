@@ -1,0 +1,25 @@
+# SFT paradigm overlay (composable with generic.toml; rename or convert to .json/.yaml freely)
+schema_version = 1
+paradigm = "sft"
+
+# Automated script-enforced checks live under [checks] / [thresholds] / [monitoring.guardrails].
+[checks]
+require_explicit_val_split = true
+
+[thresholds]
+max_null_rate = 0.01
+max_duplicate_rate = 0.15
+max_over_limit_rate = 0.10
+
+[monitoring]
+watch_metrics = ["train/loss", "val/loss", "grad_norm", "lr"]
+
+# Human / external probe items are explicitly separated so they never pretend to be auto-enforced.
+[manual_checklist]
+items = [
+  "disallow_implicit_framework_split: confirm framework split_dataset_ratio is disabled (0)",
+  "check_double_bos: confirm tokenizer does not prepend duplicate BOS tokens",
+  "check_nullable_loss_mask: verify Arrow nullable integer loss_mask has no NaN coercion",
+  "require_nonzero_supervised_tokens: confirm zero examples have 0 supervised tokens",
+  "require_checkpoint_merge_equivalence: run standalone inference smoke after FSDP/LoRA merge"
+]

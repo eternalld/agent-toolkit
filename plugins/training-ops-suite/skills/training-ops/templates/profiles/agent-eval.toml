@@ -1,0 +1,22 @@
+# Agent / Benchmark Evaluation paradigm overlay
+schema_version = 1
+paradigm = "agent-eval"
+
+[checks]
+require_readonly_eval_declared = true
+
+[thresholds]
+max_null_rate = 0.0
+max_train_eval_overlap = 0.0
+
+[manual_checklist]
+items = [
+  "require_readonly_eval_hash: verify read-only eval dataset SHA-256 matches locked spec",
+  "require_gold_contract_audit: run audit_data_eval.py gold-check on read-only gold set",
+  "require_verifier_negative_tests: test empty/malformed/timeout/zero-padded edge cases",
+  "require_fallback_failure_separation: report model failure separately from fallback success",
+  "require_fail_closed_denominator: never drop missing/failed rows from denominator",
+  "require_eval_cli_spec_parity: run audit_data_eval.py eval-parity against locked spec",
+  "protect_raw_rollouts_before_scoring: checksum or copy raw rollouts before in-place scorers",
+  "match_cpu_workers_to_cgroup_affinity: cap grading workers to sched_getaffinity(0)"
+]

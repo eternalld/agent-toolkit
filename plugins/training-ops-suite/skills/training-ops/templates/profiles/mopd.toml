@@ -1,0 +1,40 @@
+# Multi-Teacher On-Policy Distillation (MOPD) paradigm overlay
+schema_version = 1
+paradigm = "mopd"
+
+# All keys under [checks] are deterministically enforced by validate_card.py.
+[checks]
+require_dp_divisibility = true
+require_off_policy_inner_updates = true
+require_explicit_domain_teacher_map = true
+require_all_teachers_param_offload = true
+
+[thresholds]
+max_null_rate = 0.0
+max_train_eval_overlap = 0.0
+
+[monitoring]
+log_format = "regex"
+watch_metrics = [
+  "actor/ppo_kl",
+  "actor/pg_clipfrac",
+  "actor/grad_norm",
+  "response_length/clip_ratio",
+  "mt_opd/m4_advantage_refreshed"
+]
+guardrails = [
+  { metric = "actor/pg_clipfrac_true", op = "<=", value = 0.50, severity = "advisory" }
+]
+
+# Framework-specific scale adapters live in profile data, never hardcoded in core scripts.
+# Example for verl 3D top-16 pg_clipfrac (reported in 0..16; multiply by 1/16 = 0.0625 for true fraction):
+[monitoring.metric_transforms]
+"actor/pg_clipfrac" = { alias = "actor/pg_clipfrac_true", scale = 0.0625 }
+
+[manual_checklist]
+items = [
+  "require_shared_tokenizer_alignment: verify student & all teachers share vocab/template and logprob err <= 1e-3",
+  "require_patch_applied_in_worktree: run check_cluster_smoke.py patch against upstream repo",
+  "check_redundant_rule_reward_overhead: verify timing_s has no redundant synchronous sandbox grading during pure OPD",
+  "check_teacher_signal_magnitude: verify reward_abs_mean >= 0.005 and domain loss_weight <= 50.0"
+]
